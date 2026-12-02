@@ -5,6 +5,13 @@ All notable changes to this chart will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.4] - 2026-12-02
+
+### Added
+- Error tracking pipeline: `ingestion-error-tracking` (Node.js consumer of `ingestion-errortracking-main`), `cymbal` (Rust processing: fingerprinting, issue linking, suppression) and `cymbal-resolution` (same binary in resolution mode, gRPC symbol resolution) behind a headless Service for DNS-based endpoint discovery. Cymbal images are pinned to the same PostHog source revision as the rest of the chart.
+- Kafka topics for error tracking: `ingestion-errortracking-main-dlq`, `ingestion-errortracking-overflow`, `error_tracking_ingestion_notifications`, `clickhouse_error_tracking_fingerprint_issue_state`, `clickhouse_error_tracking_issue_fingerprint`, `clickhouse_error_tracking_issue_fingerprint_overrides`, `clickhouse_error_tracking_issue_tags`.
+- Component-scoped NetworkPolicy allowing the cymbal pods to fetch public sourcemaps over HTTP(S) (ports 80/443).
+
 ## [0.1.3] - 2026-11-26
 
 ### Fixed

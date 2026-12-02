@@ -1,0 +1,16 @@
+{{- $root := . -}}
+{{- $component := .Values.components.ingestionErrorTracking -}}
+{{- if $component.enabled }}
+{{- if not $root.Values.components.cymbal.enabled }}
+{{- fail "components.ingestionErrorTracking requires components.cymbal.enabled=true" }}
+{{- end }}
+{{- if not $root.Values.components.personhog.enabled }}
+{{- fail "components.ingestionErrorTracking requires components.personhog.enabled=true: exception ingestion reads persons through PersonHog" }}
+{{- end }}
+{{- $fullName := include "posthog.fullname" $root -}}
+{{- $errorTrackingEnv := list
+  (dict "name" "ERROR_TRACKING_CYMBAL_BASE_URL" "value" (printf "http://%s-cymbal:%v" $fullName $root.Values.components.cymbal.service.port))
+-}}
+{{- $mergedComponent := merge (dict "env" (concat $errorTrackingEnv $component.env)) $component -}}
+{{- include "posthog.deployment" (dict "root" $root "name" "ingestion-error-tracking" "component" $mergedComponent) }}
+{{- end }}
