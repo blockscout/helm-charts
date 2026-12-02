@@ -8,8 +8,13 @@
 {{- fail "components.ingestionErrorTracking requires components.personhog.enabled=true: exception ingestion reads persons through PersonHog" }}
 {{- end }}
 {{- $fullName := include "posthog.fullname" $root -}}
+{{- /*
+CymbalClient resolves this hostname with dns.resolve4 (c-ares), which does
+not expand the resolv.conf search domains: the short Service name fails
+with ENOTFOUND on Kubernetes. Use the in-cluster FQDN.
+*/ -}}
 {{- $errorTrackingEnv := list
-  (dict "name" "ERROR_TRACKING_CYMBAL_BASE_URL" "value" (printf "http://%s-cymbal:%v" $fullName $root.Values.components.cymbal.service.port))
+  (dict "name" "ERROR_TRACKING_CYMBAL_BASE_URL" "value" (printf "http://%s-cymbal.%s.svc.cluster.local:%v" $fullName $root.Release.Namespace $root.Values.components.cymbal.service.port))
 -}}
 {{- $mergedComponent := merge (dict "env" (concat $errorTrackingEnv $component.env)) $component -}}
 {{- include "posthog.deployment" (dict "root" $root "name" "ingestion-error-tracking" "component" $mergedComponent) }}

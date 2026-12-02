@@ -5,6 +5,11 @@ All notable changes to this chart will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.5] - 2026-12-02
+
+### Fixed
+- Point `ERROR_TRACKING_CYMBAL_BASE_URL` at the in-cluster FQDN of the cymbal Service. The Node.js CymbalClient resolves the hostname with `dns.resolve4` (c-ares), which does not expand the resolv.conf search domains, so the short Service name failed with `ENOTFOUND` and the consumer crash-looped.
+
 ## [0.1.4] - 2026-12-02
 
 ### Added
