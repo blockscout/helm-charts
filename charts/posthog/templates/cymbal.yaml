@@ -1,0 +1,23 @@
+{{- $root := . -}}
+{{- $component := .Values.components.cymbal -}}
+{{- if $component.enabled }}
+{{- if not $root.Values.components.cymbalResolution.enabled }}
+{{- fail "components.cymbal requires components.cymbalResolution.enabled=true: processing offloads symbol resolution over gRPC and aborts at startup without it" }}
+{{- end }}
+{{- $fullName := include "posthog.fullname" $root -}}
+{{- $databaseUrlEnv := dict "valueFrom" (dict "secretKeyRef" (dict "name" $root.Values.databaseUrl.existingSecret "key" $root.Values.databaseUrl.key)) -}}
+{{- $s3AccessKeyEnv := dict "valueFrom" (dict "secretKeyRef" (dict "name" $root.Values.externalObjectStorage.accessKey.existingSecret "key" $root.Values.externalObjectStorage.accessKey.key)) -}}
+{{- $s3SecretKeyEnv := dict "valueFrom" (dict "secretKeyRef" (dict "name" $root.Values.externalObjectStorage.secretKey.existingSecret "key" $root.Values.externalObjectStorage.secretKey.key)) -}}
+{{- $cymbalEnv := list
+  (dict "name" "ISSUE_BUCKETS_REDIS_URL" "value" (include "posthog.redis.url" $root))
+  (dict "name" "CYMBAL_REMOTE_RESOLUTION_HOST" "value" (printf "%s-cymbal-resolution" $fullName))
+  (dict "name" "CYMBAL_REMOTE_RESOLUTION_PORT" "value" (toString $root.Values.components.cymbalResolution.service.port))
+  (dict "name" "PERSONS_URL" "valueFrom" $databaseUrlEnv.valueFrom)
+  (dict "name" "OBJECT_STORAGE_ACCESS_KEY_ID" "valueFrom" $s3AccessKeyEnv.valueFrom)
+  (dict "name" "OBJECT_STORAGE_SECRET_ACCESS_KEY" "valueFrom" $s3SecretKeyEnv.valueFrom)
+-}}
+{{- $mergedComponent := merge (dict "env" (concat $cymbalEnv $component.env)) $component -}}
+{{- include "posthog.service" (dict "root" $root "name" "cymbal" "port" $component.service.port "enabled" true) }}
+---
+{{- include "posthog.deployment" (dict "root" $root "name" "cymbal" "component" $mergedComponent) }}
+{{- end }}

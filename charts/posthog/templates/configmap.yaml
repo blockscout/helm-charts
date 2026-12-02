@@ -18,6 +18,10 @@ data:
     events_plugin_ingestion_v2
     clickhouse_app_metrics
     clickhouse_cohortpeople
+    clickhouse_error_tracking_fingerprint_issue_state
+    clickhouse_error_tracking_issue_fingerprint
+    clickhouse_error_tracking_issue_fingerprint_overrides
+    clickhouse_error_tracking_issue_tags
     clickhouse_feature_flag_cache
     clickhouse_groups
     clickhouse_infi_clickhouse_orm_migrations
@@ -31,6 +35,9 @@ data:
     scheduled_tasks
     clickhouse_ai_events_json
     ingestion-errortracking-main
+    ingestion-errortracking-main-dlq
+    ingestion-errortracking-overflow
+    error_tracking_ingestion_notifications
     log_entries
     logs_ingestion
     metrics_ingestion

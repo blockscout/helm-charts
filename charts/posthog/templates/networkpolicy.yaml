@@ -265,6 +265,39 @@ spec:
   egress:
     {{- toYaml . | nindent 4 }}
 {{- end }}
+{{- if or .Values.components.cymbal.enabled .Values.components.cymbalResolution.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $fullname }}-cymbal-sourcemap-source
+  labels:
+    {{- include "posthog.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "posthog.selectorLabels" . | nindent 6 }}
+    matchExpressions:
+      - key: app.kubernetes.io/component
+        operator: In
+        values:
+          - cymbal
+          - cymbal-resolution
+  policyTypes:
+    - Egress
+  egress:
+    # Cymbal symbolicates JavaScript frames by fetching public sourcemaps over
+    # HTTP(S) when no symbol set was uploaded. Other chart NetworkPolicies
+    # remain additive for these pods.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+      ports:
+        - protocol: TCP
+          port: 80
+        - protocol: TCP
+          port: 443
+{{- end }}
 {{- if .Values.jobs.cyclotronMigrate.enabled }}
 ---
 apiVersion: networking.k8s.io/v1

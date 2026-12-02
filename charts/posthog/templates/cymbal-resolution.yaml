@@ -1,0 +1,14 @@
+{{- $root := . -}}
+{{- $component := .Values.components.cymbalResolution -}}
+{{- if $component.enabled }}
+{{- $s3AccessKeyEnv := dict "valueFrom" (dict "secretKeyRef" (dict "name" $root.Values.externalObjectStorage.accessKey.existingSecret "key" $root.Values.externalObjectStorage.accessKey.key)) -}}
+{{- $s3SecretKeyEnv := dict "valueFrom" (dict "secretKeyRef" (dict "name" $root.Values.externalObjectStorage.secretKey.existingSecret "key" $root.Values.externalObjectStorage.secretKey.key)) -}}
+{{- $resolutionEnv := list
+  (dict "name" "OBJECT_STORAGE_ACCESS_KEY_ID" "valueFrom" $s3AccessKeyEnv.valueFrom)
+  (dict "name" "OBJECT_STORAGE_SECRET_ACCESS_KEY" "valueFrom" $s3SecretKeyEnv.valueFrom)
+-}}
+{{- $mergedComponent := merge (dict "env" (concat $resolutionEnv $component.env)) $component -}}
+{{- include "posthog.service" (dict "root" $root "name" "cymbal-resolution" "port" $component.service.port "enabled" true) }}
+---
+{{- include "posthog.deployment" (dict "root" $root "name" "cymbal-resolution" "component" $mergedComponent) }}
+{{- end }}

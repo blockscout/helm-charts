@@ -3,8 +3,8 @@
 A Helm chart for deploying the open-source self-hosted [PostHog](https://posthog.com) stack on Kubernetes.
 
 > **Scope of this chart**
-> This chart is intentionally scoped to **product analytics + feature flags**.
-> Session replay, error tracking, AI features and logs/traces ingestion are not implemented in this chart version.
+> This chart covers **product analytics, feature flags and error tracking**.
+> Session replay, AI features and logs/traces ingestion are not implemented in this chart version.
 
 ## Prerequisites
 
@@ -23,6 +23,7 @@ The chart deploys the following groups of workloads:
 |-------|------------|
 | **Core app** | `web`, `worker`, `temporal-worker` |
 | **Ingestion** | `capture`, `ingestion-general`, `property-defs-rs` |
+| **Error tracking** | `ingestion-error-tracking`, `cymbal`, `cymbal-resolution` |
 | **Feature flags / surveys** | `feature-flags`, `hypercache-server` |
 | **CDP / webhooks** | `plugins` |
 | **Realtime** | `livestream` |
@@ -32,6 +33,16 @@ The chart deploys the following groups of workloads:
 | **Init / migration jobs** | Kafka topic init, PersonHog etcd init, Django/ClickHouse/Cyclotron migrations, async migrations check, PersonHog tables readiness |
 
 `property-defs-rs` is a Kafka consumer and PostgreSQL writer. Its query API intentionally receives no production traffic upstream, so there is no `PROPERTY_DEFS_RPC_URL`; its Service exposes health and metrics endpoints. PersonHog etcd initialization Jobs include the Helm release revision in their names, so upgrades do not patch immutable Job pod templates.
+
+### Error tracking
+
+`$exception` events are routed by `capture` to the `ingestion-errortracking-main` Kafka topic instead of the analytics lane. The error tracking pipeline processes them:
+
+1. `ingestion-error-tracking` (Node.js, `PLUGIN_SERVER_MODE=ingestion-errortracking`) consumes the topic, reads persons through PersonHog and sends exception batches to cymbal over HTTP (`ERROR_TRACKING_CYMBAL_BASE_URL`). Processed events are emitted to `clickhouse_events_json`, so they also appear in the regular events pipeline.
+2. `cymbal` (Rust, processing mode) fingerprints exceptions, links them to issues in PostgreSQL, applies suppression/grouping rules and produces issue state to ClickHouse-bound Kafka topics. It offloads all symbol resolution to `cymbal-resolution` over gRPC and aborts at startup when `CYMBAL_REMOTE_RESOLUTION_HOST` is empty.
+3. `cymbal-resolution` (the same cymbal binary with `CYMBAL_MODE=resolution`) resolves stack frames against uploaded symbol sets in object storage and public sourcemaps fetched over HTTP(S). It needs only PostgreSQL and object storage; health and metrics are served on `METRICS_PORT` (9101).
+
+Symbol sets uploaded with `posthog-cli` are stored in the configured object storage bucket. The chart renders a component-scoped NetworkPolicy that allows the cymbal pods egress to the internet on ports 80/443 for public sourcemap fetching. The error tracking components require `personhog.enabled=true`; the chart fails rendering when a required dependency is disabled. Cymbal's `notifications` mode (issue alerts via Temporal) is not deployed.
 
 ## Image pinning
 
@@ -198,6 +209,7 @@ Default-deny NetworkPolicies are installed for both ingress and egress. Selectiv
 - Pod-to-pod traffic inside the namespace
 - Traffic from ingress-nginx on the ports declared in `ingress.routes`
 - External PostgreSQL, ClickHouse (HTTP 8123 and native 9000 by default), Kafka, S3 and SMTP when the corresponding `networkPolicy.*CIDRs` lists are configured
+- Internet egress on ports 80/443 for the `cymbal` and `cymbal-resolution` pods (public sourcemap fetching)
 
 ## Monitoring
 
@@ -216,7 +228,7 @@ Set `monitoring.serviceMonitor.enabled=true` to create Prometheus `ServiceMonito
 - ClickHouse is external. PostHog-specific cluster configuration and executable UDF assets must be provisioned with that cluster.
 - Temporal visibility uses the same external PostgreSQL. For high-availability Temporal, run a separate Temporal cluster.
 - Redis, Valkey, Redpanda, ZooKeeper and etcd are single-node by default. Scale them via `replicaCount` and persistence settings only after validating the upstream constraints.
-- Session replay, error tracking, AI and logs/traces are not implemented in this chart version.
+- Session replay, AI and logs/traces are not implemented in this chart version. Error tracking alerting (cymbal `notifications` mode) is not deployed.
 
 ## License
 

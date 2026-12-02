@@ -902,6 +902,167 @@ components:
     affinity: {}
 
   # -----------------------------------------------------------------------------
+  # Ingestion error tracking (Node.js)
+  # Consumes ingestion-errortracking-main, sends exceptions to cymbal and emits
+  # processed events to clickhouse_events_json. Requires cymbal and PersonHog.
+  # -----------------------------------------------------------------------------
+  ingestionErrorTracking:
+    enabled: true
+    replicaCount: 1
+    image:
+      repository: ghcr.io/posthog/posthog-node
+      tag: master
+      digest: sha256:98e6f9464bd67c4e09e2d80a2bd30e363bfc7b9e7f29d72bdf92ac97052f69f4
+      pullPolicy: IfNotPresent
+    command:
+      - node
+      - nodejs/dist/index.js
+    nodeLibpqCompat: true
+    initContainers:
+      - name: geoip-init
+        image: "ghcr.io/posthog/posthog@sha256:a693bf8425c977abcde44389e67ff1881079f7696f85576fbb4dfe0df0133ecd"
+        imagePullPolicy: IfNotPresent
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: false
+          capabilities:
+            drop:
+              - ALL
+        command:
+          - sh
+          - -c
+          - cp /code/share/GeoLite2-City.mmdb /share/GeoLite2-City.mmdb && chmod 0644 /share/GeoLite2-City.mmdb && test -s /share/GeoLite2-City.mmdb
+        volumeMounts:
+          - name: geoip
+            mountPath: /share
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+      limits:
+        cpu: 1000m
+        memory: 1Gi
+    env:
+      - name: PLUGIN_SERVER_MODE
+        value: ingestion-errortracking
+      - name: MMDB_FILE_LOCATION
+        value: /share/GeoLite2-City.mmdb
+      - name: CDP_MMDB_ENABLED
+        value: "true"
+    volumeMounts:
+      - name: geoip
+        mountPath: /share
+    volumes:
+      - name: geoip
+        emptyDir: {}
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
+
+  # -----------------------------------------------------------------------------
+  # Cymbal error tracking processing (Rust)
+  # Fingerprinting, issue linking and suppression for $exception events.
+  # Requires cymbalResolution; fetches public sourcemaps over HTTP(S).
+  # -----------------------------------------------------------------------------
+  cymbal:
+    enabled: true
+    replicaCount: 1
+    image:
+      repository: ghcr.io/posthog/posthog/cymbal
+      tag: sha-1065175
+      digest: sha256:feccff33833ee2e1ffca2bd213832d815839288ac2ee70a5c75102964f1fa1c4
+      pullPolicy: IfNotPresent
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+      limits:
+        cpu: 1000m
+        memory: 2Gi
+    service:
+      port: 3302
+    livenessProbe:
+      httpGet:
+        path: /_liveness
+        port: http
+      initialDelaySeconds: 10
+      periodSeconds: 10
+      timeoutSeconds: 5
+      failureThreshold: 3
+    readinessProbe:
+      httpGet:
+        path: /_readiness
+        port: http
+      initialDelaySeconds: 5
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 3
+    env:
+      - name: BIND_HOST
+        value: "0.0.0.0"
+      - name: BIND_PORT
+        value: "3302"
+      # The Rust runtime image bakes the MaxMind database at this path.
+      - name: MAXMIND_DB_PATH
+        value: /app/share/GeoLite2-City.mmdb
+      - name: RUST_LOG
+        value: info
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
+
+  # -----------------------------------------------------------------------------
+  # Cymbal resolution (Rust, same binary in resolution mode)
+  # gRPC symbol-resolution service called by cymbal processing. Needs only
+  # PostgreSQL and object storage. Health/metrics are served on METRICS_PORT.
+  # -----------------------------------------------------------------------------
+  cymbalResolution:
+    enabled: true
+    replicaCount: 1
+    image:
+      repository: ghcr.io/posthog/posthog/cymbal
+      tag: sha-1065175
+      digest: sha256:feccff33833ee2e1ffca2bd213832d815839288ac2ee70a5c75102964f1fa1c4
+      pullPolicy: IfNotPresent
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 1000m
+        memory: 2Gi
+    service:
+      port: 50061
+    livenessProbe:
+      httpGet:
+        path: /_liveness
+        port: 9101
+      initialDelaySeconds: 10
+      periodSeconds: 10
+      timeoutSeconds: 5
+      failureThreshold: 3
+    readinessProbe:
+      httpGet:
+        path: /_readiness
+        port: 9101
+      initialDelaySeconds: 5
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 3
+    env:
+      - name: CYMBAL_MODE
+        value: resolution
+      - name: GRPC_ADDRESS
+        value: "0.0.0.0:50061"
+      - name: METRICS_PORT
+        value: "9101"
+      - name: RUST_LOG
+        value: info
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
+
+  # -----------------------------------------------------------------------------
   # Property definitions Rust service
   # -----------------------------------------------------------------------------
   propertyDefsRs:
