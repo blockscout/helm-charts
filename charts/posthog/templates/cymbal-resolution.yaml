@@ -8,7 +8,13 @@
   (dict "name" "OBJECT_STORAGE_SECRET_ACCESS_KEY" "valueFrom" $s3SecretKeyEnv.valueFrom)
 -}}
 {{- $mergedComponent := merge (dict "env" (concat $resolutionEnv $component.env)) $component -}}
-{{- include "posthog.service" (dict "root" $root "name" "cymbal-resolution" "port" $component.service.port "enabled" true) }}
+{{- /*
+Headless Service is required by the upstream deployment contract: cymbal
+resolves this hostname via DNS and opens one gRPC channel per returned pod
+IP for endpoint-aware routing and overload failover. A ClusterIP would
+return only the virtual IP and hide the replicas.
+*/ -}}
+{{- include "posthog.service" (dict "root" $root "name" "cymbal-resolution" "port" $component.service.port "enabled" true "headless" true) }}
 ---
 {{- include "posthog.deployment" (dict "root" $root "name" "cymbal-resolution" "component" $mergedComponent) }}
 {{- end }}
