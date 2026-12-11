@@ -34,6 +34,27 @@ metadata:
   {{- $_ := set $annotations "nginx.ingress.kubernetes.io/auth-secret" $authSecretName }}
   {{- $_ := set $annotations "nginx.ingress.kubernetes.io/auth-realm" (.Values.frontend.ingress.basicAuth.realm | default "Authentication Required") }}
   {{- end }}
+  {{- with .Values.frontend.ingress.denyInternalPaths }}
+  {{- if .enabled }}
+  {{- $denied := list }}
+  {{- if .metrics }}
+  {{- $denied = append $denied "metrics" }}
+  {{- end }}
+  {{- if .monitoring }}
+  {{- $denied = append $denied "monitoring" }}
+  {{- end }}
+  {{- if $denied }}
+  {{- /*
+    Next.js rewrites /node-api/* -> /api/* case-insensitively, while nginx prefix locations are
+    case-sensitive, so e.g. /NODE-API/metrics bypasses the whitelisted metrics ingress and lands here.
+    $uri is decoded and normalized, and ~* matches case-insensitively.
+  */}}
+  {{- $snippet := printf "if ($uri ~* \"^/(node-)?api/(%s)(/|$)\") {\n  return 403;\n}\n" (join "|" $denied) }}
+  {{- $key := "nginx.ingress.kubernetes.io/configuration-snippet" }}
+  {{- $_ := set $annotations $key (printf "%s%s" $snippet (get $annotations $key)) }}
+  {{- end }}
+  {{- end }}
+  {{- end }}
   {{- if $annotations }}
   annotations:
     {{- toYaml $annotations | nindent 4 }}

@@ -289,6 +289,19 @@ frontend:
       #secretName:
     paths:
       - path: /
+    ## Deny public access to internal Next.js endpoints on the frontend ingress (ingress-nginx only).
+    ## Matching is case-insensitive and covers both /node-api/* and /api/* forms, so variants like
+    ## /NODE-API/metrics cannot bypass the metrics whitelist ingress.
+    ## Requires snippet annotations to be allowed on the controller
+    ## (controller.allowSnippetAnnotations=true, annotations-risk-level=Critical); disable otherwise.
+    denyInternalPaths:
+      enabled: true
+      ## Block /node-api/metrics (and case variants) outside the whitelisted metrics ingress.
+      ## Metrics are still scraped directly from the pod by the PodMonitor.
+      metrics: true
+      ## Block the public telemetry write endpoint /node-api/monitoring/* (invalid-api-schema),
+      ## which accepts anonymous requests with caller-chosen metric labels (unbounded cardinality).
+      monitoring: true
 
     ## Basic authentication for frontend ingress (nginx ingress controller)
     ## ref: https://kubernetes.github.io/ingress-nginx/examples/auth/basic/
