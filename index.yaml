@@ -481,6 +481,16 @@ entries:
   blockscout-stack:
   - apiVersion: v2
     appVersion: 11.1.0
+    created: "2026-12-14T12:21:54.623727121Z"
+    description: A Helm chart to deploy Blockscout stack
+    digest: 5f7f63307123ec984d884ca74182a3c894d6a8e09d05e8d0f370813cdf85d9de
+    name: blockscout-stack
+    type: application
+    urls:
+    - https://github.com/blockscout/helm-charts/releases/download/blockscout-stack-4.5.4/blockscout-stack-4.5.4.tgz
+    version: 4.5.4
+  - apiVersion: v2
+    appVersion: 11.1.0
     created: "2026-08-27T10:07:09.517246235Z"
     description: A Helm chart to deploy Blockscout stack
     digest: 18413cb8fe5d506ce271a4fa7427630493d082cd2a5086d15cb62c841d930e6b
@@ -2719,4 +2729,4 @@ entries:
     urls:
     - https://github.com/blockscout/helm-charts/releases/download/zilliqa-validators-indexer-0.1.0/zilliqa-validators-indexer-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-02T15:07:08.923220686Z"
+generated: "2026-12-14T12:21:54.62396532Z"
