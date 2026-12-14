@@ -1,5 +1,13 @@
 # ChangeLog
 
+## 4.5.4
+
+### Fix
+
+- Close a case bypass of the frontend metrics whitelist: Next.js rewrites `/node-api/*` case-insensitively, so `/NODE-API/metrics` skipped the whitelisted metrics ingress and served the full Prometheus exposition publicly. The frontend ingress now returns 403 for `/(node-)?api/metrics` with a case-insensitive match.
+- Block anonymous writes to `/node-api/monitoring/*` (`invalid-api-schema`) on the frontend ingress. They added caller-chosen `url` label values that stayed in memory for the life of the process.
+- Both are controlled by `frontend.ingress.denyInternalPaths` (`enabled`, `metrics`, `monitoring`, all `true` by default). They use the `nginx.ingress.kubernetes.io/configuration-snippet` annotation, appended to any snippet already set in `frontend.ingress.annotations`. The ingress-nginx controller must allow snippet annotations; if it does not, set `frontend.ingress.denyInternalPaths.enabled: false`.
+
 ## 4.5.3
 
 ### Feature
